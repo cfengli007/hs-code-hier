@@ -268,4 +268,35 @@ if __name__ == '__main__':
     R['meta']['elapsed_sec'] = round(time.time() - T0, 1)
     json.dump(R, open(os.path.join(OUT, 'result.json'), 'w', encoding='utf-8'),
               ensure_ascii=False, indent=2)
+
+    # 可选：若设置了 GITHUB_TOKEN 且为 git 仓库，自动把结果推回远端
+    token = os.environ.get('GITHUB_TOKEN')
+    if token:
+        try:
+            import subprocess
+            here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            subprocess.run(['git', '-C', here, 'add', '-A'], check=False)
+            subprocess.run(['git', '-C', here, '-c', 'user.name=runner',
+                            '-c', 'user.email=runner@local',
+                            'commit', '-m', 'results: auto upload'], check=False)
+            subprocess.run(['git', '-C', here, 'push',
+                            'https://%s@github.com/cfengli007/hs-code-hier.git' % token,
+                            'HEAD:main'], check=False)
+            log('pushed results to github')
+        except Exception as e:
+            log('push failed:', e)
+
+    # 便于粘贴的精简输出：只保留关键指标
+    slim = {
+        'meta': R['meta'],
+        'base': {k: v for k, v in R.get('base', {}).items() if k in
+                 ('level_top1', 'level_top3', 'level_top5', 'e2e_argmax', 'e2e_tree')},
+        'cons': {k: v for k, v in R.get('cons', {}).items() if k in
+                 ('level_top1', 'level_top3', 'level_top5', 'e2e_argmax', 'e2e_tree')},
+        'routing': R.get('routing'),
+        'long_tail': R.get('long_tail'),
+    }
+    print('\n===== RESULT_BEGIN =====', flush=True)
+    print(json.dumps(slim, ensure_ascii=False), flush=True)
+    print('===== RESULT_END =====', flush=True)
     log('ALL_DONE')
