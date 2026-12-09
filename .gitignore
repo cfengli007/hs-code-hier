@@ -1,0 +1,5 @@
+out/
+*.pt
+*.npz
+__pycache__/
+*.log
